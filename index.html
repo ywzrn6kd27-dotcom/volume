@@ -159,8 +159,8 @@
   .empty .ghost{margin-top:12px}
   .tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
     padding-bottom:env(safe-area-inset-bottom);display:flex;justify-content:center;z-index:10}
-  .tabbar .in-tabs{display:flex;width:100%;max-width:560px}
-  .tabbar button{flex:1;border:0;background:none;padding:14px 4px 12px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:19px;color:var(--muted);position:relative}
+  .tabbar .in-tabs{display:flex;width:100%;max-width:560px;overflow-x:auto;scrollbar-width:none}
+  .tabbar button{flex:1 0 68px;border:0;background:none;padding:14px 4px 12px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:19px;color:var(--muted);position:relative}
   .tabbar button.on{color:var(--ink)}
   .tabbar button.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:4px;background:var(--collar);border-radius:0 0 4px 4px}
   .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 82px);background:var(--ink);color:var(--bg);
@@ -169,6 +169,29 @@
   .note{font-size:14px;color:var(--muted);margin:8px 0 0}
   svg text{font-family:'Barlow Condensed',sans-serif}
   @media (prefers-reduced-motion:no-preference){ .fill{transition:width .25s ease} }
+
+  .workout-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  .workout-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .workout-head h2{margin-bottom:4px}
+  .exercise-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+  .set-head,.set-line{display:grid;grid-template-columns:34px 1fr 1fr 44px;gap:8px;align-items:center}
+  .set-head{font-size:12px;color:var(--muted);font-weight:600;margin:10px 0 6px}
+  .set-line{margin:6px 0}
+  .set-line .in{min-height:42px;padding:8px;text-align:center}
+  .set-number{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:20px;text-align:center;color:var(--muted)}
+  .set-done{width:42px;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:20px}
+  .set-done.on{background:var(--up);border-color:var(--up);color:white}
+  .workout-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .workout-stats .stat{padding:9px}
+  .timerbox{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--steel-soft);border-radius:12px;padding:12px;margin:12px 0}
+  .timerbox .num{font-size:30px}
+  .pill{display:inline-block;border-radius:999px;background:var(--steel-soft);padding:4px 9px;font-size:12px;font-weight:700}
+  .subtle{color:var(--muted);font-size:14px}
+  .template-ex{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+  .template-ex:first-child{border-top:0}
+  .template-ex .grow{flex:1;min-width:0}
+  @media(max-width:380px){.set-head,.set-line{grid-template-columns:26px 1fr 1fr 40px;gap:5px}.set-line .in{padding:6px}}
+
 </style>
 </head>
 <body>
@@ -1400,12 +1423,12 @@ function Lifts({ entries, setEntries, unit }) {
 }
 
 /* ---------- Settings ---------- */
-function Settings({ entries, setEntries, prefs, setPrefs, toast, loadSample, backup }) {
+function Settings({ entries, setEntries, prefs, setPrefs, toast, loadSample, backup, templates, setTemplates, workoutSessions, setWorkoutSessions, activeWorkout, setActiveWorkout, mobilityLibrary, setMobilityLibrary, mobilityRoutines, setMobilityRoutines, mobilitySessions, setMobilitySessions, exerciseLibrary, setExerciseLibrary, calendarEvents, setCalendarEvents }) {
   const [text, setText] = useState('');
   const fileRef = useRef();
   const unit = prefs.unit;
   const targets = prefs.targets || {};
-  const exportJson = useMemo(() => JSON.stringify({ app:'volume-tracker', version:2, exportedAt:new Date().toISOString(), entries, prefs }), [entries, prefs]);
+  const exportJson = useMemo(() => JSON.stringify({ app:'volume-tracker', version:3, exportedAt:new Date().toISOString(), entries, prefs, templates, workoutSessions, activeWorkout, mobilityLibrary, mobilityRoutines, mobilitySessions, exerciseLibrary, calendarEvents }), [entries, prefs, templates, workoutSessions, activeWorkout, mobilityLibrary, mobilityRoutines, mobilitySessions, exerciseLibrary, calendarEvents]);
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(exportJson); toast('Backup copied'); }
@@ -1424,6 +1447,14 @@ function Settings({ entries, setEntries, prefs, setPrefs, toast, loadSample, bac
       setEntries(es => [...es, ...fresh]);
       const bt = !Array.isArray(data) && data.prefs && data.prefs.targets;
       if (bt && !Object.values(targets).some(v => v > 0)) setPrefs({ ...prefs, targets:bt });
+      if (!Array.isArray(data) && Array.isArray(data.templates)) setTemplates(ts => { const haveT=new Set(ts.map(t=>t.id)); return [...ts,...data.templates.filter(t=>t && t.id && !haveT.has(t.id))]; });
+      if (!Array.isArray(data) && Array.isArray(data.workoutSessions)) setWorkoutSessions(ss => { const haveS=new Set(ss.map(x=>x.id)); return [...ss,...data.workoutSessions.filter(x=>x && x.id && !haveS.has(x.id))]; });
+      if (!Array.isArray(data) && data.activeWorkout && !activeWorkout) setActiveWorkout(data.activeWorkout);
+      if (!Array.isArray(data) && Array.isArray(data.mobilityLibrary)) setMobilityLibrary(data.mobilityLibrary);
+      if (!Array.isArray(data) && Array.isArray(data.mobilityRoutines)) setMobilityRoutines(data.mobilityRoutines);
+      if (!Array.isArray(data) && Array.isArray(data.mobilitySessions)) setMobilitySessions(data.mobilitySessions);
+      if (!Array.isArray(data) && Array.isArray(data.exerciseLibrary)) setExerciseLibrary(data.exerciseLibrary);
+      if (!Array.isArray(data) && Array.isArray(data.calendarEvents)) setCalendarEvents(data.calendarEvents);
       toast(`Imported ${fresh.length} new ${fresh.length === 1 ? 'entry' : 'entries'}`);
       return true;
     } catch (e) { toast('That is not a valid backup'); return false; }
@@ -1515,6 +1546,152 @@ function Settings({ entries, setEntries, prefs, setPrefs, toast, loadSample, bac
   );
 }
 
+
+/* ---------- Workout builder + active workout ---------- */
+const DEFAULT_TEMPLATES = [
+  { id:'starter-push', name:'Push', exercises:[
+    {id:uid(),name:'Bench Press',muscle:'Chest',sets:3,reps:8,weight:0,rest:120},
+    {id:uid(),name:'Overhead Press',muscle:'Shoulders',sets:3,reps:8,weight:0,rest:120},
+    {id:uid(),name:'Triceps Pushdown',muscle:'Triceps',sets:3,reps:12,weight:0,rest:75}
+  ]},
+  { id:'starter-pull', name:'Pull', exercises:[
+    {id:uid(),name:'Lat Pulldown',muscle:'Back',sets:3,reps:10,weight:0,rest:90},
+    {id:uid(),name:'Seated Cable Row',muscle:'Back',sets:3,reps:10,weight:0,rest:90},
+    {id:uid(),name:'Barbell Curl',muscle:'Biceps',sets:3,reps:12,weight:0,rest:60}
+  ]},
+  { id:'starter-legs', name:'Legs', exercises:[
+    {id:uid(),name:'Back Squat',muscle:'Quads',sets:3,reps:8,weight:0,rest:150},
+    {id:uid(),name:'Romanian Deadlift',muscle:'Hamstrings',sets:3,reps:10,weight:0,rest:120},
+    {id:uid(),name:'Standing Calf Raise',muscle:'Calves',sets:3,reps:15,weight:0,rest:60}
+  ]}
+];
+const fmtTime = n => `${Math.floor(Math.max(0,n)/60)}:${String(Math.max(0,n)%60).padStart(2,'0')}`;
+function WorkoutCenter({templates,setTemplates,active,setActive,sessions,setSessions,entries,setEntries,unit,toast}) {
+  const [view,setView] = useState(active ? 'active' : 'library');
+  const [editing,setEditing] = useState(null);
+  const [draftName,setDraftName] = useState('');
+  const [draftExercises,setDraftExercises] = useState([]);
+  const [seconds,setSeconds] = useState(0);
+  const [restLeft,setRestLeft] = useState(0);
+  const [restDuration,setRestDuration] = useState(90);
+  const [clock,setClock] = useState(Date.now());
+  useEffect(()=>{ const t=setInterval(()=>setClock(Date.now()),1000); return ()=>clearInterval(t); },[]);
+  useEffect(()=>{ if(restLeft<=0)return; const t=setTimeout(()=>setRestLeft(v=>Math.max(0,v-1)),1000); return ()=>clearTimeout(t); },[restLeft]);
+  useEffect(()=>{ if(active) setSeconds(Math.max(0,Math.floor((clock-new Date(active.startedAt).getTime())/1000))); },[clock,active]);
+  const start = template => {
+    const exs=template.exercises.map(ex=>{
+      const prev=lastSession(entries,ex.name,today()) || lastSession(entries,ex.name);
+      const lastRows=prev?prev.rows:[];
+      return {id:uid(),name:ex.name,muscle:ex.muscle,rest:ex.rest||90,sets:Array.from({length:Math.max(1,Number(ex.sets)||3)},(_,i)=>({id:uid(),reps:String(lastRows[i]?.reps ?? ex.reps ?? 10),weight:String(lastRows[i]?.weight ?? ex.weight ?? 0),done:false}))};
+    });
+    setActive({id:uid(),templateId:template.id,name:template.name,date:today(),startedAt:new Date().toISOString(),exercises:exs});
+    setView('active');setRestLeft(0);toast(`Started ${template.name}`);
+  };
+  const startBlank=()=>start({id:'blank',name:'Quick workout',exercises:[]});
+  const patchActive=(fn)=>setActive(a=>a?fn(a):a);
+  const patchExercise=(eid,fn)=>patchActive(a=>({...a,exercises:a.exercises.map(e=>e.id===eid?fn(e):e)}));
+  const patchSet=(eid,sid,patch)=>patchExercise(eid,e=>({...e,sets:e.sets.map(s=>s.id===sid?{...s,...patch}:s)}));
+  const addSet=eid=>patchExercise(eid,e=>({...e,sets:[...e.sets,{id:uid(),reps:e.sets[e.sets.length-1]?.reps||'10',weight:e.sets[e.sets.length-1]?.weight||'0',done:false}]}));
+  const addExercise=()=>{
+    const name=prompt('Exercise name'); if(!name||!name.trim())return;
+    const found=buildIndex(entries).find(x=>norm(x.name)===norm(name));
+    patchActive(a=>({...a,exercises:[...a.exercises,{id:uid(),name:name.trim(),muscle:found?.muscle||'Chest',rest:90,sets:[{id:uid(),reps:'10',weight:'0',done:false},{id:uid(),reps:'10',weight:'0',done:false},{id:uid(),reps:'10',weight:'0',done:false}]}]}));
+  };
+  const finish=()=>{
+    if(!active)return;
+    const completed=active.exercises.map(ex=>({...ex,sets:ex.sets.filter(s=>s.done).map(s=>({reps:Math.max(1,Number(s.reps)||1),weight:Math.max(0,Number(s.weight)||0)}))})).filter(ex=>ex.sets.length);
+    if(!completed.length && !confirm('No sets are marked complete. Finish and save this workout anyway?'))return;
+    const newEntries=[];
+    completed.forEach(ex=>{
+      const grouped={}; ex.sets.forEach(s=>{const key=`${s.reps}|${s.weight}`;grouped[key]=(grouped[key]||0)+1;});
+      Object.entries(grouped).forEach(([key,count])=>{const [reps,weight]=key.split('|').map(Number);newEntries.push({id:uid(),date:active.date,muscle:ex.muscle,exercise:ex.name,sets:count,reps,weight,mult:1});});
+    });
+    const record={...active,finishedAt:new Date().toISOString(),durationSeconds:seconds,exercises:completed,completedSets:completed.reduce((n,e)=>n+e.sets.length,0),volume:completed.reduce((n,e)=>n+e.sets.reduce((a,s)=>a+s.reps*s.weight,0),0)};
+    setEntries(es=>[...es,...newEntries]);setSessions(ss=>[record,...ss]);setActive(null);setRestLeft(0);setView('library');toast(`Workout saved · ${record.completedSets} sets`);
+  };
+  const saveTemplate=()=>{
+    if(!draftName.trim())return toast('Give this workout a name');
+    if(!draftExercises.length)return toast('Add at least one exercise');
+    const t={id:editing?.id||uid(),name:draftName.trim(),exercises:draftExercises.map(e=>({...e,id:e.id||uid(),sets:Math.max(1,Number(e.sets)||3),reps:Math.max(1,Number(e.reps)||10),weight:Math.max(0,Number(e.weight)||0),rest:Math.max(0,Number(e.rest)||90)}))};
+    setTemplates(ts=>editing?ts.map(x=>x.id===t.id?t:x):[...ts,t]);setEditing(null);setView('library');toast(editing?'Workout updated':'Workout saved');
+  };
+  const editTemplate=t=>{setEditing(t);setDraftName(t.name);setDraftExercises(t.exercises.map(e=>({...e})));setView('builder');};
+  const newTemplate=()=>{setEditing(null);setDraftName('');setDraftExercises([]);setView('builder');};
+  const addDraftExercise=()=>setDraftExercises(es=>[...es,{id:uid(),name:'',muscle:'Chest',sets:3,reps:10,weight:0,rest:90}]);
+  const draftPatch=(id,p)=>setDraftExercises(es=>es.map(e=>e.id===id?{...e,...p}:e));
+  const muscleFor=n=>buildIndex(entries).find(x=>norm(x.name)===norm(n))?.muscle||'Chest';
+  const doneCount=active?active.exercises.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0):0;
+  const totalCount=active?active.exercises.reduce((n,e)=>n+e.sets.length,0):0;
+  if(view==='builder')return <div>
+    <button className="linkbtn" onClick={()=>setView('library')}>← Workouts</button>
+    <div className="workout-card"><h2>{editing?'Edit workout':'Build a workout'}</h2><div className="field"><label className="f">Workout name</label><input className="in" value={draftName} onChange={e=>setDraftName(e.target.value)} placeholder="e.g. Upper body A"/></div>
+    <h2>Exercises</h2>
+    {!draftExercises.length&&<p className="subtle">Add exercises, then set your planned sets, reps, load and rest.</p>}
+    {draftExercises.map((e,i)=><div className="exercise-card" key={e.id}><div className="workout-head"><b>{i+1}. Exercise</b><button className="x" aria-label="Remove exercise" onClick={()=>setDraftExercises(es=>es.filter(x=>x.id!==e.id))}>×</button></div>
+      <div className="field" style={{marginTop:8}}><input className="in" value={e.name} onChange={ev=>{const name=ev.target.value;draftPatch(e.id,{name,muscle:muscleFor(name)});}} placeholder="Exercise name"/></div>
+      <div className="field"><label className="f">Muscle group</label><select className="in" value={e.muscle} onChange={ev=>draftPatch(e.id,{muscle:ev.target.value})}>{MUSCLES.map(m=><option key={m.id}>{m.id}</option>)}</select></div>
+      <div className="grid3"><div><label className="f">Sets</label><input className="in" type="number" min="1" value={e.sets} onChange={ev=>draftPatch(e.id,{sets:ev.target.value})}/></div><div><label className="f">Reps</label><input className="in" type="number" min="1" value={e.reps} onChange={ev=>draftPatch(e.id,{reps:ev.target.value})}/></div><div><label className="f">Rest (sec)</label><input className="in" type="number" min="0" step="15" value={e.rest} onChange={ev=>draftPatch(e.id,{rest:ev.target.value})}/></div></div>
+      <div className="field" style={{marginTop:10,marginBottom:0}}><label className="f">Starting weight ({unit})</label><input className="in" type="number" min="0" step="2.5" value={e.weight} onChange={ev=>draftPatch(e.id,{weight:ev.target.value})}/></div>
+    </div>)}
+    <button className="addrow" onClick={addDraftExercise}>+ Add exercise</button><button className="primary" style={{marginTop:14}} onClick={saveTemplate}>Save workout</button></div>
+  </div>;
+  if(view==='active'&&active)return <div>
+    <div className="workout-card"><div className="workout-head"><div><div className="pill">WORKOUT IN PROGRESS</div><h2 style={{marginTop:8}}>{active.name}</h2><div className="subtle">{longDay(active.date)} · Autosaved on this device</div></div><button className="ghost" onClick={()=>{if(confirm('Discard this workout?')){setActive(null);setView('library');setRestLeft(0);}}}>Discard</button></div>
+      <div className="workout-stats"><div className="stat"><small>Duration</small><span className="num">{fmtTime(seconds)}</span></div><div className="stat"><small>Sets done</small><span className="num">{doneCount}/{totalCount}</span></div><div className="stat"><small>Exercises</small><span className="num">{active.exercises.length}</span></div></div>
+      {restLeft>0&&<div className="timerbox"><div><div className="subtle">REST TIMER</div><div className="num">{fmtTime(restLeft)}</div></div><div style={{display:'flex',gap:6}}><button className="ghost" onClick={()=>setRestLeft(0)}>Skip</button><button className="ghost" onClick={()=>setRestLeft(v=>v+15)}>+15s</button></div></div>}
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="ghost" onClick={addExercise}>+ Add exercise</button><button className="ghost" onClick={()=>setRestDuration(v=>v===60?90:v===90?120:60)}>Rest default: {restDuration}s</button></div>
+    </div>
+    {active.exercises.map((ex,ei)=><div className="workout-card" key={ex.id}><div className="workout-head"><div><h2>{ei+1}. {ex.name}</h2><div className="subtle">{ex.muscle} · {ex.sets.filter(s=>s.done).length}/{ex.sets.length} sets</div></div><button className="x" aria-label="Remove exercise" onClick={()=>patchActive(a=>({...a,exercises:a.exercises.filter(x=>x.id!==ex.id)}))}>×</button></div>
+      <div className="set-head"><span>SET</span><span>REPS</span><span>WEIGHT ({unit})</span><span>DONE</span></div>
+      {ex.sets.map((set,si)=><div className="set-line" key={set.id}><span className="set-number">{si+1}</span><input aria-label={`Set ${si+1} reps`} className="in" type="number" min="1" value={set.reps} onChange={e=>patchSet(ex.id,set.id,{reps:e.target.value})}/><input aria-label={`Set ${si+1} weight`} className="in" type="number" min="0" step="2.5" value={set.weight} onChange={e=>patchSet(ex.id,set.id,{weight:e.target.value})}/><button className={'set-done'+(set.done?' on':'')} aria-label={set.done?'Mark set incomplete':'Complete set'} aria-pressed={set.done} onClick={()=>{const now=!set.done;patchSet(ex.id,set.id,{done:now});if(now)setRestLeft(ex.rest||restDuration);}}>{set.done?'✓':'○'}</button></div>)}
+      <button className="addrow" onClick={()=>addSet(ex.id)}>+ Add set</button>
+      {(()=>{const prev=lastSession(entries,ex.name,today());return prev?<p className="note">Previous: {short(prev.date)} · {prev.rows.map(r=>rowText(r)).join(' · ')}</p>:null})()}
+    </div>)}
+    {!active.exercises.length&&<div className="workout-card empty">Add an exercise to start logging sets.</div>}
+    <button className="primary" onClick={finish}>Finish & save workout</button><p className="note">Only sets marked ✓ are saved to your exercise log. You can leave this screen and return later; the workout stays in progress on this device.</p>
+  </div>;
+  if(view==='history')return <div><button className="linkbtn" onClick={()=>setView('library')}>← Workouts</button><h2>Completed workouts</h2>{!sessions.length?<div className="workout-card empty">Completed workouts will appear here.</div>:sessions.map(s=><div className="workout-card" key={s.id}><div className="workout-head"><div><h2>{s.name}</h2><div className="subtle">{longDay(s.date)} · {fmtTime(s.durationSeconds||0)}</div></div><span className="pill">{s.completedSets||0} sets</span></div><div className="subtle" style={{marginTop:8}}>{s.exercises.map(e=>e.name).join(' · ')||'No completed sets'}</div><div style={{marginTop:12,display:'flex',gap:8}}><button className="ghost" onClick={()=>start({id:s.templateId||uid(),name:s.name,exercises:s.exercises.map(e=>({id:uid(),name:e.name,muscle:e.muscle,sets:e.sets.length,reps:e.sets[0]?.reps||10,weight:e.sets[0]?.weight||0,rest:e.rest||90}))})}>Repeat workout</button><button className="ghost" onClick={()=>{setDraftName(s.name);setDraftExercises(s.exercises.map(e=>({id:uid(),name:e.name,muscle:e.muscle,sets:e.sets.length,reps:e.sets[0]?.reps||10,weight:e.sets[0]?.weight||0,rest:e.rest||90})));setEditing(null);setView('builder');}}>Save as template</button></div></div>)}</div>;
+  return <div>
+    {active&&<div className="workout-card banner"><div className="workout-head"><div><h2>Workout in progress</h2><div className="subtle">{active.name} · {doneCount}/{totalCount} sets complete</div></div><button className="btn-sm go" onClick={()=>setView('active')}>Resume</button></div></div>}
+    <div className="workout-head" style={{margin:'4px 0 12px'}}><h2>My workouts</h2><button className="btn-sm go" onClick={newTemplate}>+ Build</button></div>
+    <div className="workout-card"><h2>Start training</h2><p className="subtle">Choose a saved routine or start a blank workout. Your active session is saved automatically on this device.</p><button className="primary" onClick={startBlank}>Start quick workout</button></div>
+    {!templates.length?<div className="workout-card empty">No saved routines yet. Build your first workout above.</div>:templates.map(t=><div className="workout-card" key={t.id}><div className="workout-head"><div><h2>{t.name}</h2><div className="subtle">{t.exercises.length} exercises · {t.exercises.reduce((n,e)=>n+(Number(e.sets)||0),0)} planned sets</div></div><button className="ghost" onClick={()=>editTemplate(t)}>Edit</button></div><div className="subtle" style={{margin:'10px 0'}}>{t.exercises.map(e=>e.name).join(' · ')||'No exercises'}</div><button className="primary" onClick={()=>start(t)}>Start workout</button><div style={{display:'flex',justifyContent:'flex-end',marginTop:8}}><button className="linkbtn danger" onClick={()=>{if(confirm(`Delete ${t.name}?`))setTemplates(ts=>ts.filter(x=>x.id!==t.id));}}>Delete routine</button></div></div>)}
+    <button className="ghost" style={{width:'100%'}} onClick={()=>setView('history')}>Workout history ({sessions.length})</button>
+    <div className="workout-card" style={{marginTop:14}}><h2>Quick start templates</h2><p className="subtle">Optional starter routines. Add them to your library, then customize them.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{DEFAULT_TEMPLATES.filter(d=>!templates.some(t=>t.id===d.id)).map(t=><button className="ghost" key={t.id} onClick={()=>setTemplates(ts=>[...ts,t])}>+ {t.name}</button>)}</div></div>
+  </div>;
+}
+
+
+/* ---------- Mobility, exercise library, calendar and progress ---------- */
+const MOBILITY_CATS=['Stretching','Mobility','Flexibility','Pilates','Recovery','Breathing'];
+const STARTER_MOBILITY=[
+ {id:'mob-90',name:'90/90 Hip Switch',category:'Mobility',area:'Hips',description:'Rotate between 90/90 seated hip positions with control.',instructions:'Sit with both knees bent. Rotate both legs side to side without forcing range.',image:'',video:'',duration:60,sets:2,notes:''},
+ {id:'mob-couch',name:'Couch Stretch',category:'Stretching',area:'Hip flexors / quads',description:'A supported hip-flexor and quadriceps stretch.',instructions:'Kneel near a wall or couch, place one foot behind you and gently tuck the pelvis.',image:'',video:'',duration:45,sets:2,notes:'Per side'},
+ {id:'mob-cat',name:'Cat-Cow',category:'Mobility',area:'Spine',description:'Gentle spinal flexion and extension coordinated with breathing.',instructions:'On hands and knees, round the spine then gently arch it.',image:'',video:'',duration:45,sets:2,notes:''},
+ {id:'mob-pilates',name:'Pilates Hundred',category:'Pilates',area:'Core',description:'A classic Pilates breathing and core-endurance exercise.',instructions:'Lie supine, lift legs to tabletop and pump arms while breathing steadily. Modify with head down if needed.',image:'',video:'',duration:60,sets:1,notes:'Modify to comfort'}
+];
+function Mobility({library,setLibrary,routines,setRoutines,sessions,setSessions,toast}){
+ const [mode,setMode]=useState(()=>localStorage.getItem('vol.mobility.active')?'session':'library'),[draft,setDraft]=useState(null),[routine,setRoutine]=useState(null),[session,setSession]=useState(()=>{try{return JSON.parse(localStorage.getItem('vol.mobility.active')||'null')}catch(e){return null}}),[idx,setIdx]=useState(0),[remaining,setRemaining]=useState(0),[query,setQuery]=useState('');
+ useEffect(()=>{if(session)localStorage.setItem('vol.mobility.active',JSON.stringify(session));else localStorage.removeItem('vol.mobility.active')},[session]);
+ useEffect(()=>{if(!session||remaining<=0)return;const t=setTimeout(()=>setRemaining(x=>Math.max(0,x-1)),1000);return()=>clearTimeout(t)},[session,remaining]);
+ const blank=()=>({id:uid(),name:'',category:'Mobility',area:'',description:'',instructions:'',image:'',video:'',duration:45,sets:2,notes:''});
+ const saveEx=()=>{if(!draft?.name.trim())return toast('Add an exercise name');setLibrary(a=>[...a.filter(x=>x.id!==draft.id),draft]);setDraft(null);toast('Exercise saved')};
+ const start=r=>{const items=(r?.items||[]).map(id=>library.find(x=>x.id===id)).filter(Boolean);if(!items.length)return toast('Add exercises to this routine first');setSession({id:uid(),name:r.name,date:today(),startedAt:Date.now(),items,completed:[]});setIdx(0);setRemaining(Number(items[0].duration)||45);setMode('session')};
+ const finish=()=>{if(!session)return;setSessions(a=>[{id:session.id,name:session.name,date:session.date,durationSeconds:Math.round((Date.now()-session.startedAt)/1000),completed:session.completed,exerciseNames:session.items.filter(x=>session.completed.includes(x.id)).map(x=>x.name)},...a]);setSession(null);setMode('history');toast('Mobility session saved')};
+ const current=session?.items[idx];
+ if(draft)return <div><button className="linkbtn" onClick={()=>setDraft(null)}>← Library</button><div className="workout-card"><h2>{library.some(x=>x.id===draft.id)?'Edit':'Create'} movement</h2>{[['name','Exercise name'],['area','Body area'],['description','Description'],['instructions','Instructions'],['image','Image URL'],['video','Video URL'],['notes','Notes']].map(([k,l])=><div className="field" key={k}><label className="f">{l}</label><textarea className="in" rows={k==='description'||k==='instructions'?3:1} value={draft[k]||''} onChange={e=>setDraft(d=>({...d,[k]:e.target.value}))}/></div>)}<div className="field"><label className="f">Category</label><select className="in" value={draft.category} onChange={e=>setDraft(d=>({...d,category:e.target.value}))}>{MOBILITY_CATS.map(c=><option>{c}</option>)}</select></div><div className="grid3">{[['duration','Seconds'],['sets','Sets']].map(([k,l])=><div><label className="f">{l}</label><input className="in" type="number" min="1" value={draft[k]} onChange={e=>setDraft(d=>({...d,[k]:Number(e.target.value)}))}/></div>)}</div>{draft.image&&<img src={draft.image} alt="Exercise reference" style={{width:'100%',maxHeight:220,objectFit:'contain',marginTop:10}} onError={e=>e.currentTarget.style.display='none'}/>}<button className="primary" style={{width:'100%',marginTop:14}} onClick={saveEx}>Save exercise</button></div></div>;
+ if(mode==='session'&&session){return <div><button className="linkbtn" onClick={()=>setMode('library')}>← Mobility</button><div className="workout-card"><div className="pill">MOVEMENT {idx+1} OF {session.items.length}</div><h2 style={{marginTop:8}}>{current.name}</h2><p className="subtle">{current.category} · {current.area}</p>{current.image&&<img src={current.image} alt={current.name} style={{width:'100%',maxHeight:260,objectFit:'contain',borderRadius:10}}/>}<p>{current.description}</p><p className="subtle">{current.instructions}</p>{current.video&&<a className="ghost" href={current.video} target="_blank" rel="noreferrer">▶ Watch demonstration</a>}<div className="headline" style={{justifyContent:'center',margin:'22px 0'}}><span className="num big">{fmtTime(remaining)}</span></div><div className="chips"><button className="chip" onClick={()=>setRemaining(x=>x+15)}>+15 sec</button><button className="chip" onClick={()=>setRemaining(Number(current.duration)||45)}>Reset timer</button><button className="chip" onClick={()=>{setSession(s=>({...s,completed:[...new Set([...s.completed,current.id])]}));if(idx<session.items.length-1){setIdx(i=>i+1);setRemaining(Number(session.items[idx+1].duration)||45)}else finish()}}>Complete & next →</button></div><div style={{display:'flex',justifyContent:'space-between',marginTop:16}}><button className="linkbtn" onClick={()=>setIdx(i=>Math.max(0,i-1))}>Previous</button><button className="linkbtn danger" onClick={finish}>Finish session</button></div></div></div>}
+ if(mode==='builder'&&routine){return <div><button className="linkbtn" onClick={()=>setRoutine(null)}>← Routines</button><div className="workout-card"><h2>Mobility routine</h2><input className="in" value={routine.name} onChange={e=>setRoutine(r=>({...r,name:e.target.value}))} placeholder="Routine name"/><p className="subtle" style={{marginTop:10}}>Choose exercises in the order you want to perform them.</p>{library.map(x=><label className="row" key={x.id} style={{gridTemplateColumns:'28px 1fr'}}><input type="checkbox" checked={routine.items.includes(x.id)} onChange={e=>setRoutine(r=>({...r,items:e.target.checked?[...r.items,x.id]:r.items.filter(i=>i!==x.id)}))}/><span>{x.name}<small className="subtle" style={{display:'block'}}>{x.category} · {x.duration}s</small></span></label>)}<button className="primary" style={{width:'100%'}} onClick={()=>{if(!routine.name.trim())return toast('Name your routine');setRoutines(a=>[...a.filter(x=>x.id!==routine.id),routine]);setRoutine(null);toast('Routine saved')}}>Save routine</button></div></div>}
+ return <div><div className="chips" style={{marginBottom:12}}>{[['library','Exercises'],['routines','Routines'],['history','History']].map(([v,l])=><button className={'chip '+(mode===v?'on':'')} onClick={()=>setMode(v)}>{l}</button>)}</div>
+ {mode==='library'&&<><div className="workout-head"><h2>Mobility library</h2><button className="btn-sm go" onClick={()=>setDraft(blank())}>+ Add</button></div><input className="in" placeholder="Search movement" value={query} onChange={e=>setQuery(e.target.value)}/>{library.filter(x=>(x.name+' '+x.category+' '+x.area).toLowerCase().includes(query.toLowerCase())).map(x=><div className="workout-card" key={x.id}><div className="workout-head"><div><h2>{x.name}</h2><div className="subtle">{x.category} · {x.area} · {x.duration}s × {x.sets}</div></div><button className="ghost" onClick={()=>setDraft(x)}>Edit</button></div>{x.image&&<img src={x.image} alt={x.name} style={{width:'100%',maxHeight:180,objectFit:'contain'}}/>}<p>{x.description}</p><p className="subtle">{x.instructions}</p>{x.video&&<a href={x.video} target="_blank" rel="noreferrer">▶ Exercise video</a>}</div>)}</>}
+ {mode==='routines'&&<><div className="workout-head"><h2>My routines</h2><button className="btn-sm go" onClick={()=>setRoutine({id:uid(),name:'New mobility flow',items:[]})}>+ Build</button></div>{routines.map(r=><div className="workout-card"><h2>{r.name}</h2><p className="subtle">{r.items.length} movements · {r.items.map(id=>library.find(x=>x.id===id)?.name).filter(Boolean).join(' · ')}</p><div className="chips"><button className="primary" onClick={()=>start(r)}>Start session</button><button className="ghost" onClick={()=>setRoutine(r)}>Edit</button><button className="ghost" onClick={()=>setRoutines(a=>a.filter(x=>x.id!==r.id))}>Delete</button></div></div>)}</>}
+ {mode==='history'&&sessions.map(x=><div className="workout-card"><h2>{x.name}</h2><p className="subtle">{longDay(x.date)} · {fmtTime(x.durationSeconds)} · {x.completed.length} completed movements</p><p>{(x.exerciseNames||[]).join(' · ')}</p></div>)}
+ </div>
+}
+function ExerciseLibrary({items,setItems,toast}){const [q,setQ]=useState(''),[d,setD]=useState(null);const blank=()=>({id:uid(),name:'',muscle:'Chest',equipment:'',difficulty:'Beginner',description:'',instructions:'',image:'',video:'',movement:'Compound'});const save=()=>{if(!d.name.trim())return toast('Enter exercise name');setItems(a=>[...a.filter(x=>x.id!==d.id),d]);setD(null);toast('Exercise saved')};return <div>{d?<div className="workout-card"><button className="linkbtn" onClick={()=>setD(null)}>← Exercises</button><h2>Exercise details</h2>{[['name','Name'],['muscle','Primary muscle'],['equipment','Equipment'],['difficulty','Difficulty'],['movement','Movement type'],['description','Description'],['instructions','Instructions'],['image','Image URL'],['video','Video URL']].map(([k,l])=><div className="field"><label className="f">{l}</label><textarea className="in" rows={k==='description'||k==='instructions'?3:1} value={d[k]||''} onChange={e=>setD(x=>({...x,[k]:e.target.value}))}/></div>)}<button className="primary" style={{width:'100%'}} onClick={save}>Save</button></div>:<><div className="workout-head"><h2>Exercise library</h2><button className="btn-sm go" onClick={()=>setD(blank())}>+ Custom</button></div><input className="in" placeholder="Search name, muscle, equipment" value={q} onChange={e=>setQ(e.target.value)}/>{items.filter(x=>(x.name+' '+x.muscle+' '+x.equipment).toLowerCase().includes(q.toLowerCase())).map(x=><div className="workout-card"><div className="workout-head"><div><h2>{x.name}</h2><div className="subtle">{x.muscle} · {x.equipment||'Equipment not set'} · {x.difficulty}</div></div><button className="ghost" onClick={()=>setD(x)}>Edit</button></div>{x.image&&<img src={x.image} alt={x.name} style={{width:'100%',maxHeight:160,objectFit:'contain'}}/>}<p>{x.description}</p>{x.video&&<a href={x.video} target="_blank" rel="noreferrer">▶ Watch video</a>}</div>)}</>}</div>}
+function CalendarView({events,setEvents}){const [d,setD]=useState({date:today(),name:'',type:'Strength'});return <div><div className="workout-card"><h2>Training calendar</h2><div className="field"><label className="f">Date</label><input className="in" type="date" value={d.date} onChange={e=>setD(x=>({...x,date:e.target.value}))}/></div><div className="field"><label className="f">Activity</label><input className="in" value={d.name} placeholder="e.g. Upper body, Pilates" onChange={e=>setD(x=>({...x,name:e.target.value}))}/></div><div className="field"><label className="f">Type</label><select className="in" value={d.type} onChange={e=>setD(x=>({...x,type:e.target.value}))}>{['Strength','Mobility','Stretching','Pilates','Recovery','Cardio'].map(x=><option>{x}</option>)}</select></div><button className="primary" style={{width:'100%'}} onClick={()=>{if(!d.name.trim())return;setEvents(a=>[...a,{...d,id:uid(),done:false}].sort((a,b)=>a.date.localeCompare(b.date)));setD(x=>({...x,name:''}))}}>Schedule activity</button></div>{events.map(e=><div className="workout-card"><div className="workout-head"><div><h2>{e.name}</h2><div className="subtle">{longDay(e.date)} · {e.type}</div></div><button className="chip" onClick={()=>setEvents(a=>a.map(x=>x.id===e.id?{...x,done:!x.done}:x))}>{e.done?'✓ Done':'Mark done'}</button></div><button className="linkbtn danger" onClick={()=>setEvents(a=>a.filter(x=>x.id!==e.id))}>Remove</button></div>)}</div>}
+function ProgressOverview({entries,sessions,mobilitySessions,events}){const totalSets=entries.reduce((n,e)=>n+(Number(e.sets)||0),0),volume=entries.reduce((n,e)=>n+(Number(e.sets)||0)*(Number(e.reps)||0)*(Number(e.weight)||0),0),mobmins=mobilitySessions.reduce((n,s)=>n+(s.durationSeconds||0),0)/60;return <div><div className="grid3"><div className="workout-card"><div className="subtle">Logged sets</div><div className="num big">{totalSets}</div></div><div className="workout-card"><div className="subtle">Lift sessions</div><div className="num big">{sessions.length}</div></div><div className="workout-card"><div className="subtle">Mobility min</div><div className="num big">{Math.round(mobmins)}</div></div></div><div className="workout-card"><h2>Training overview</h2><p>Logged lifting volume: <b>{Math.round(volume).toLocaleString()} {entries.length? ' '+(entries[0].unit||'lb'):'units'}</b></p><p>Completed mobility sessions: <b>{mobilitySessions.length}</b></p><p>Scheduled activities: <b>{events.length}</b> · Completed: <b>{events.filter(x=>x.done).length}</b></p><p>Personal records and lift-specific trends remain available in the Lifts tab.</p></div><div className="workout-card"><h2>Muscle group volume</h2>{Object.entries(entries.reduce((a,e)=>{a[e.muscle]=(a[e.muscle]||0)+(Number(e.sets)||0);return a},{})).sort((a,b)=>b[1]-a[1]).map(([m,n])=><div style={{margin:'10px 0'}}><div className="workout-head"><b>{m}</b><span>{n} sets</span></div><div className="track"><div className="fill" style={{width:`${Math.min(100,n/Math.max(1,totalSets)*100)}%`}}/></div></div>)}</div></div>}
+
 /* ---------- App ---------- */
 const DEFAULT_PREFS = { metric:'sets', unit:'lb', ma:{ week:4, month:3 }, targets:{} };
 
@@ -1529,12 +1706,28 @@ function App() {
     return { first: b.first || today(), last: b.last || null, count: b.count || 0, snooze: b.snooze || null };
   });
   const [tab, setTab] = useState('dash');
+  const [templates, setTemplates] = useState(() => load('vol.templates', DEFAULT_TEMPLATES));
+  const [activeWorkout, setActiveWorkout] = useState(() => load('vol.activeWorkout', null));
+  const [workoutSessions, setWorkoutSessions] = useState(() => load('vol.workoutSessions', []));
+  const [mobilityLibrary,setMobilityLibrary]=useState(()=>load('vol.mobilityLibrary',STARTER_MOBILITY));
+  const [mobilityRoutines,setMobilityRoutines]=useState(()=>load('vol.mobilityRoutines',[]));
+  const [mobilitySessions,setMobilitySessions]=useState(()=>load('vol.mobilitySessions',[]));
+  const [exerciseLibrary,setExerciseLibrary]=useState(()=>load('vol.exerciseLibrary',[]));
+  const [calendarEvents,setCalendarEvents]=useState(()=>load('vol.calendarEvents',[]));
   const [msg, setMsg] = useState(null);
   const [editId, setEditId] = useState(null);
   const timer = useRef();
   const [form, setForm] = useState({ date:today(), muscle:'Chest', exercise:'', perSide:false, rows:[{ id:uid(), sets:'3', reps:'10', weight:'' }] });
 
   useEffect(() => store.set('vol.entries', JSON.stringify(entries)), [entries]);
+  useEffect(() => store.set('vol.templates', JSON.stringify(templates)), [templates]);
+  useEffect(() => store.set('vol.activeWorkout', JSON.stringify(activeWorkout)), [activeWorkout]);
+  useEffect(() => store.set('vol.workoutSessions', JSON.stringify(workoutSessions)), [workoutSessions]);
+  useEffect(()=>store.set('vol.mobilityLibrary',JSON.stringify(mobilityLibrary)),[mobilityLibrary]);
+  useEffect(()=>store.set('vol.mobilityRoutines',JSON.stringify(mobilityRoutines)),[mobilityRoutines]);
+  useEffect(()=>store.set('vol.mobilitySessions',JSON.stringify(mobilitySessions)),[mobilitySessions]);
+  useEffect(()=>store.set('vol.exerciseLibrary',JSON.stringify(exerciseLibrary)),[exerciseLibrary]);
+  useEffect(()=>store.set('vol.calendarEvents',JSON.stringify(calendarEvents)),[calendarEvents]);
   useEffect(() => store.set('vol.prefs', JSON.stringify(prefs)), [prefs]);
   useEffect(() => store.set('vol.backup', JSON.stringify(bk)), [bk]);
   useEffect(() => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }, []);
@@ -1547,7 +1740,7 @@ function App() {
   const sinceDays = daysBetween(bk.last || bk.first, today());
   const needed = entries.length > 0 && (!bk.snooze || today() >= bk.snooze) && (sinceDays >= 14 || newSince >= 40);
   const doBackup = async () => {
-    const payload = JSON.stringify({ app:'volume-tracker', version:2, exportedAt:new Date().toISOString(), entries, prefs });
+    const payload = JSON.stringify({ app:'volume-tracker', version:3, exportedAt:new Date().toISOString(), entries, prefs, templates, workoutSessions, activeWorkout, mobilityLibrary, mobilityRoutines, mobilitySessions, exerciseLibrary, calendarEvents });
     const r = await saveFile(`volume-backup-${today()}.json`, payload, 'application/json');
     if (r === 'cancelled') return;
     setBk(b => ({ ...b, last:today(), count:entries.length, snooze:null }));
@@ -1561,7 +1754,7 @@ function App() {
   };
 
   const editing = editId ? entries.find(e => e.id === editId) : null;
-  const titles = { dash:'Volume', log:'Log sets', lifts:'Lifts', hist:'History', set:'Settings' };
+  const titles = { dash:'Volume', train:'Workouts', log:'Log sets', lifts:'Lifts', hist:'History', set:'Settings', mobility:'Mobility', exercises:'Exercises', progress:'Progress', calendar:'Calendar' };
 
   return (
     <div className="app">
@@ -1576,10 +1769,15 @@ function App() {
       </div>
 
       {tab === 'dash' && <Dashboard entries={entries} prefs={prefs} setPrefs={setPrefs} goLog={() => go('log')} goSettings={() => go('set')} loadSample={loadSample} backup={backup}/>}
+      {tab === 'train' && <WorkoutCenter templates={templates} setTemplates={setTemplates} active={activeWorkout} setActive={setActiveWorkout} sessions={workoutSessions} setSessions={setWorkoutSessions} entries={entries} setEntries={setEntries} unit={prefs.unit} toast={toast}/> }
       {tab === 'log' && <Log entries={entries} setEntries={setEntries} form={form} setForm={setForm} unit={prefs.unit} toast={toast} onEdit={setEditId}/>}
       {tab === 'lifts' && <Lifts entries={entries} setEntries={setEntries} unit={prefs.unit}/>}
+      {tab === 'mobility' && <Mobility library={mobilityLibrary} setLibrary={setMobilityLibrary} routines={mobilityRoutines} setRoutines={setMobilityRoutines} sessions={mobilitySessions} setSessions={setMobilitySessions} toast={toast}/> }
+      {tab === 'exercises' && <ExerciseLibrary items={exerciseLibrary} setItems={setExerciseLibrary} toast={toast}/> }
+      {tab === 'calendar' && <CalendarView events={calendarEvents} setEvents={setCalendarEvents}/> }
+      {tab === 'progress' && <ProgressOverview entries={entries} sessions={workoutSessions} mobilitySessions={mobilitySessions} events={calendarEvents}/> }
       {tab === 'hist' && <HistoryView entries={entries} setEntries={setEntries} unit={prefs.unit} onEdit={setEditId}/>}
-      {tab === 'set' && <Settings entries={entries} setEntries={setEntries} prefs={prefs} setPrefs={setPrefs} toast={toast} loadSample={loadSample} backup={backup}/>}
+      {tab === 'set' && <Settings entries={entries} setEntries={setEntries} prefs={prefs} setPrefs={setPrefs} toast={toast} loadSample={loadSample} backup={backup} templates={templates} setTemplates={setTemplates} workoutSessions={workoutSessions} setWorkoutSessions={setWorkoutSessions} activeWorkout={activeWorkout} setActiveWorkout={setActiveWorkout} mobilityLibrary={mobilityLibrary} setMobilityLibrary={setMobilityLibrary} mobilityRoutines={mobilityRoutines} setMobilityRoutines={setMobilityRoutines} mobilitySessions={mobilitySessions} setMobilitySessions={setMobilitySessions} exerciseLibrary={exerciseLibrary} setExerciseLibrary={setExerciseLibrary} calendarEvents={calendarEvents} setCalendarEvents={setCalendarEvents}/>}
 
       {editing && <EditSheet key={editing.id} entry={editing} entries={entries} unit={prefs.unit} toast={toast}
         onClose={() => setEditId(null)}
@@ -1590,7 +1788,7 @@ function App() {
 
       <nav className="tabbar" aria-label="Main">
         <div className="in-tabs">
-          {[['dash', 'Trends'], ['log', 'Log'], ['lifts', 'Lifts'], ['hist', 'History'], ['set', 'Settings']].map(([id, l]) =>
+          {[['dash', 'Trends'], ['train', 'Train'], ['mobility', 'Move'], ['exercises', 'Exercises'], ['calendar', 'Plan'], ['progress', 'Progress'], ['log', 'Log'], ['lifts', 'Lifts'], ['hist', 'History'], ['set', 'Settings']].map(([id, l]) =>
             <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined}>{l}</button>)}
         </div>
       </nav>
